@@ -16,9 +16,17 @@ function loadDotEnv() {
   const envFile = join(ROOT, '.env');
   if (!existsSync(envFile)) return;
   for (const line of readFileSync(envFile, 'utf8').split(/\\r?\\n/)) {
-    const match = line.match(/^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*?)\\s*$/);
-    if (!match || Object.hasOwn(process.env, match[1])) continue;
-    process.env[match[1]] = match[2].replace(/^(?:"(.*)"|'(.*)')$/, '$1$2');
+    const separator = line.indexOf('=');
+    if (separator < 0) continue;
+    const key = line.slice(0, separator).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || Object.hasOwn(process.env, key)) continue;
+    let value = line.slice(separator + 1).trim();
+    const firstCharacter = value[0];
+    const lastCharacter = value[value.length - 1];
+    if ((firstCharacter === '"' && lastCharacter === '"') || (firstCharacter === "'" && lastCharacter === "'")) {
+      value = value.slice(1, -1);
+    }
+    process.env[key] = value;
   }
 }
 
@@ -288,8 +296,28 @@ async function main() {
       log('scheduler: incomplete cycle will resume on the next tick');
     }
   }
-  while (true) {
-    await new Promise((resolveWait) => setTimeout(resolveWait, INTERVAL_MS));
+  let running = true;
+  const stop = () => {
+    running = false;
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  while (running) {
+    await new Promise((resolveWait) => {
+      const finishWait = () => {
+        process.removeListener('SIGINT', finishWait);
+        process.removeListener('SIGTERM', finishWait);
+        resolveWait();
+      };
+      const timer = setTimeout(finishWait, INTERVAL_MS);
+      const stopWaiting = () => {
+        clearTimeout(timer);
+        finishWait();
+      };
+      process.once('SIGINT', stopWaiting);
+      process.once('SIGTERM', stopWaiting);
+    });
+    if (!running) break;
     saved = loadState();
     try {
       await runCycle(saved && saved.step !== 'complete' ? saved : null);
