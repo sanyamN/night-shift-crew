@@ -1,0 +1,20 @@
+{
+  "name": "night-shift-crew",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Crash-resumable Omega agents for safe nightly technical-debt fixes",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/night-shift.mjs",
+    "run-once": "node src/night-shift.mjs --once",
+    "check": "node --check src/night-shift.mjs && node --test"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "latest",
+    "@future-agi/omega-memory": "latest",
+    "@future-agi/omega-sdk": "latest"
+  }
+}

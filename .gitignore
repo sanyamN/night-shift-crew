@@ -1,0 +1,4 @@
+node_modules/
+.env
+state/progress.json
+runs/night-shift.log
